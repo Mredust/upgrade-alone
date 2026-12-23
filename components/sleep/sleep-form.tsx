@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { SleepRecord } from "@/lib/types";
-import { todayKey } from "@/lib/utils/date";
+import { todayKey, yesterdayKey } from "@/lib/utils/date";
 import { calcTotalDuration, formatDuration, scoreSleepQuality } from "@/lib/utils/sleep";
 
 // 入睡/起床时间选项：00:00、00:30、01:00 … 23:30
@@ -41,7 +41,7 @@ export function SleepForm({ initial, onSubmit, onCancel }: SleepFormProps) {
       sleepTime,
       wakeTime,
       napMinutes: Number(napMinutes) || 0,
-      // 系统自动测评：时长得分 + 熬夜得分（入睡日期 → 日期次日）
+      // 系统自动测评：时长 60% + 入睡时间 25% + 午睡 15%
       quality,
       note,
     });
@@ -52,6 +52,16 @@ export function SleepForm({ initial, onSubmit, onCancel }: SleepFormProps) {
       <div>
         <p className="mb-1 text-sm font-medium">日期</p>
         <DateField value={date} onChange={setDate} />
+        {!initial && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => setDate(yesterdayKey())}
+          >
+            昨天
+          </Button>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3">

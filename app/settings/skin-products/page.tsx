@@ -6,12 +6,13 @@ import { ArrowLeft, Pencil, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { SKIN_PRODUCT_CATEGORIES } from "@/lib/constants/skin-steps";
 import { useSkinColumnStore } from "@/lib/store/use-skin-column-store";
 import { useSkinProductStore } from "@/lib/store/use-skin-product-store";
+import { cn } from "@/lib/utils/cn";
 
 const ROWS = 10;
 
@@ -30,6 +31,10 @@ export default function SkinProductsPage() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [newColumnLabel, setNewColumnLabel] = useState("");
+  const [pendingDeleteColumn, setPendingDeleteColumn] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
 
   // 表头 = 固定 6 类 + 自定义列
   const headers = [
@@ -70,7 +75,7 @@ export default function SkinProductsPage() {
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => setEditOpen(true)} className="shrink-0">
             <Pencil className="h-4 w-4" />
-            编辑
+            编辑表格
           </Button>
           <Button onClick={() => setDialogOpen(true)} className="shrink-0">
             <Plus className="h-4 w-4" />
@@ -172,15 +177,30 @@ export default function SkinProductsPage() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen} title="新增产品">
         <div className="space-y-3">
           <div>
-            <p className="mb-1 text-sm font-medium">类别</p>
-            <Select value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">请选择类别</option>
+            <p className="mb-2 text-sm font-medium">类别</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {headers.map((cat) => (
-                <option key={cat.key} value={cat.key}>
-                  {cat.label}
-                </option>
+                <label
+                  key={cat.key}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm transition-colors",
+                    category === cat.key
+                      ? "border-primary bg-muted font-medium"
+                      : "border-border hover:bg-muted"
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="skin-product-category"
+                    value={cat.key}
+                    checked={category === cat.key}
+                    onChange={() => setCategory(cat.key)}
+                    className="h-4 w-4 shrink-0 accent-primary"
+                  />
+                  <span className="truncate">{cat.label}</span>
+                </label>
               ))}
-            </Select>
+            </div>
           </div>
           <div>
             <p className="mb-1 text-sm font-medium">产品名称</p>
@@ -216,7 +236,7 @@ export default function SkinProductsPage() {
                   <span className="text-sm">{c.label}</span>
                   <button
                     type="button"
-                    onClick={() => removeColumn(c.id)}
+                    onClick={() => setPendingDeleteColumn({ id: c.id, label: c.label })}
                     className="text-muted-foreground hover:text-destructive"
                     aria-label="删除列"
                   >
@@ -241,6 +261,24 @@ export default function SkinProductsPage() {
           </div>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!pendingDeleteColumn}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteColumn(null);
+        }}
+        title="确认删除该列？"
+        description={
+          pendingDeleteColumn
+            ? `将删除自定义列「${pendingDeleteColumn.label}」，且无法恢复。`
+            : undefined
+        }
+        confirmLabel="确认删除"
+        destructive
+        onConfirm={() => {
+          if (pendingDeleteColumn) removeColumn(pendingDeleteColumn.id);
+        }}
+      />
     </div>
   );
 }

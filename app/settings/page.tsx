@@ -7,7 +7,6 @@ import { Download, Dumbbell, FileSpreadsheet, Sparkles, Trash2, Upload } from "l
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DateField } from "@/components/ui/date-field";
 import { Dialog } from "@/components/ui/dialog";
 import { useBodyStore } from "@/lib/store/use-body-store";
@@ -33,8 +32,20 @@ const CATEGORY_OPTIONS: { key: ExportCategory; label: string }[] = [
   { key: "trainingActions", label: "动作" },
 ];
 
+type ClearCategory = "skin" | "training" | "diet" | "sleep" | "records" | "body";
+
+const CLEAR_OPTIONS: { key: ClearCategory; label: string }[] = [
+  { key: "skin", label: "护肤" },
+  { key: "training", label: "健身" },
+  { key: "diet", label: "饮食" },
+  { key: "sleep", label: "睡眠" },
+  { key: "records", label: "记录" },
+  { key: "body", label: "我的" },
+];
+
 export default function SettingsPage() {
-  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearCategories, setClearCategories] = useState<ClearCategory[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState(todayKey());
@@ -83,14 +94,29 @@ export default function SettingsPage() {
     reader.readAsText(file);
   };
 
+  const toggleClearCategory = (key: ClearCategory, checked: boolean) =>
+    setClearCategories((c) =>
+      checked ? (c.includes(key) ? c : [...c, key]) : c.filter((x) => x !== key)
+    );
+
   const handleClear = () => {
-    useSkinStore.getState().reset();
-    useTrainingStore.getState().reset();
-    useDietStore.getState().reset();
-    useBodyStore.getState().reset();
-    useSleepStore.getState().reset();
-    useHabitStore.getState().reset();
-    toast("已清空全部数据", "warning");
+    if (clearCategories.length === 0) {
+      toast("请至少选择一个要清空的栏目", "warning");
+      return;
+    }
+    const resetters: Record<ClearCategory, () => void> = {
+      skin: () => useSkinStore.getState().reset(),
+      training: () => useTrainingStore.getState().reset(),
+      diet: () => useDietStore.getState().reset(),
+      sleep: () => useSleepStore.getState().reset(),
+      records: () => useHabitStore.getState().reset(),
+      body: () => useBodyStore.getState().reset(),
+    };
+    for (const key of clearCategories) resetters[key]();
+    const labels = CLEAR_OPTIONS.filter((o) => clearCategories.includes(o.key)).map((o) => o.label);
+    toast(`已清空：${labels.join("、")}`, "warning");
+    setClearCategories([]);
+    setClearOpen(false);
   };
 
   return (
@@ -185,12 +211,19 @@ export default function SettingsPage() {
           <div>
             <p className="text-sm font-semibold">危险操作</p>
             <p className="mt-1 hidden text-xs text-muted-foreground lg:block">
-              清空护肤、训练、饮食、身体、睡眠与打卡记录，且无法恢复。
+              选择指定栏目清空护肤、训练、饮食、身体、睡眠与打卡记录，且无法恢复。
             </p>
           </div>
-          <Button variant="destructive" onClick={() => setConfirmClear(true)} className="shrink-0">
+          <Button
+            variant="destructive"
+            onClick={() => {
+              setClearCategories([]);
+              setClearOpen(true);
+            }}
+            className="shrink-0"
+          >
             <Trash2 className="h-4 w-4" />
-            清空全部数据
+            清空数据
           </Button>
         </div>
       </Card>
@@ -232,15 +265,34 @@ export default function SettingsPage() {
         </div>
       </Dialog>
 
-      <ConfirmDialog
-        open={confirmClear}
-        onOpenChange={setConfirmClear}
-        title="确认清空全部数据？"
-        description="将删除所有护肤、训练、饮食、身体、睡眠与打卡记录，且无法恢复。建议先导出 Excel 备份。"
-        confirmLabel="确认清空"
-        destructive
-        onConfirm={handleClear}
-      />
+      <Dialog open={clearOpen} onOpenChange={setClearOpen} title="清空数据">
+        <div className="space-y-4">
+          <div>
+            <p className="mb-2 text-sm font-medium">选择要清空的栏目</p>
+            <div className="flex flex-wrap gap-4">
+              {CLEAR_OPTIONS.map((opt) => (
+                <Checkbox
+                  key={opt.key}
+                  label={opt.label}
+                  checked={clearCategories.includes(opt.key)}
+                  onCheckedChange={(v) => toggleClearCategory(opt.key, v)}
+                />
+              ))}
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            将删除所选栏目的全部记录，且无法恢复。建议先导出 Excel 备份。
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setClearOpen(false)}>
+              取消
+            </Button>
+            <Button variant="destructive" onClick={handleClear}>
+              确认清空
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }

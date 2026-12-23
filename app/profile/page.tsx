@@ -1,36 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
+import { BodyOverview } from "@/components/profile/body-overview";
 import { MeasureForm } from "@/components/profile/measure-form";
 import { MeasureList } from "@/components/profile/measure-list";
-import { TrendChart } from "@/components/profile/trend-chart";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog } from "@/components/ui/dialog";
-import { useIsDesktop } from "@/lib/hooks/use-media-query";
 import { useBodyStore } from "@/lib/store/use-body-store";
 import type { BodyMeasure } from "@/lib/types";
-import { calcBmi, bmiCategory } from "@/lib/utils/bmi";
 
 export default function ProfilePage() {
-  const isDesktop = useIsDesktop();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<BodyMeasure | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
-  const measures = useBodyStore((s) => s.measures);
   const add = useBodyStore((s) => s.add);
   const update = useBodyStore((s) => s.update);
   const reset = useBodyStore((s) => s.reset);
-
-  const latest = useMemo(
-    () => measures.slice().sort((a, b) => b.date.localeCompare(a.date))[0],
-    [measures]
-  );
-  const latestBmi = calcBmi(latest?.height, latest?.weight);
-  const cat = latestBmi !== undefined ? bmiCategory(latestBmi) : null;
 
   const handleSubmit = (data: Omit<BodyMeasure, "id">) => {
     if (editing) update(editing.id, data);
@@ -61,27 +49,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {isDesktop && (
-        <Card className="p-4">
-          <p className="mb-3 text-sm font-semibold">BMI / 体重趋势</p>
-          <TrendChart />
-        </Card>
-      )}
-
-      <Card className="p-4">
-        <p className="text-xs text-muted-foreground">最新 BMI</p>
-        <div className="mt-1 flex items-baseline gap-2">
-          <span className="text-2xl font-semibold tabular">
-            {latestBmi !== undefined ? latestBmi.toFixed(1) : "—"}
-          </span>
-          {cat && <span className={`text-sm ${cat.className}`}>{cat.label}</span>}
-        </div>
-        {latest && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            身高 {latest.height ?? "—"}cm · 体重 {latest.weight ?? "—"}kg · {latest.date}
-          </p>
-        )}
-      </Card>
+      <BodyOverview />
 
       <MeasureList
         onEdit={(m) => {

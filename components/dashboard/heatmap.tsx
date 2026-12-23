@@ -7,6 +7,7 @@ import {
   format,
   startOfMonth,
   startOfWeek,
+  subMonths,
 } from "date-fns";
 
 import { cn } from "@/lib/utils/cn";
@@ -32,9 +33,9 @@ function buildMonthBlocks(mode: HeatmapMode): MonthBlock[] {
   const firstDays: Date[] = [];
 
   if (mode === "year") {
-    // 今年 1-12 月全部显示
-    const year = today.getFullYear();
-    for (let m = 0; m < 12; m++) firstDays.push(new Date(year, m, 1));
+    // PC：近半年（含本月，共 6 个月）
+    const thisMonth = startOfMonth(today);
+    for (let i = 5; i >= 0; i--) firstDays.push(subMonths(thisMonth, i));
   } else {
     // 移动端：仅显示本月
     firstDays.push(startOfMonth(today));
@@ -66,23 +67,29 @@ function buildMonthBlocks(mode: HeatmapMode): MonthBlock[] {
 
 export function Heatmap({ title, checkedDates, mode }: HeatmapProps) {
   const months = useMemo(() => buildMonthBlocks(mode), [mode]);
+  const compact = mode === "year";
+  const cellSize = compact ? "h-3 w-3" : "h-3.5 w-3.5";
+  const cellGap = compact ? "gap-0.5" : "gap-1";
 
   return (
     <div className="rounded border border-border p-4">
       <div className="mb-3 flex items-center justify-between">
         <h3 className="text-sm font-semibold">{title}</h3>
         <span className="text-xs text-muted-foreground">
-          {mode === "year" ? "今年 1-12 月" : "本月"}
+          {mode === "year" ? "近半年" : "本月"}
         </span>
       </div>
       <div className={cn("flex gap-1 overflow-x-auto", mode === "mobile" && "justify-center")}>
         <div className="flex shrink-0 flex-col">
           <span className="mb-1 text-[10px] leading-none">&nbsp;</span>
-          <div className="flex flex-col gap-1">
+          <div className={cn("flex flex-col", cellGap)}>
             {WEEKDAY_LABELS.map((l, i) => (
               <span
                 key={i}
-                className="flex h-3.5 items-center text-[10px] leading-none text-muted-foreground"
+                className={cn(
+                  "flex items-center text-[10px] leading-none text-muted-foreground",
+                  compact ? "h-3" : "h-3.5"
+                )}
               >
                 {l}
               </span>
@@ -95,13 +102,13 @@ export function Heatmap({ title, checkedDates, mode }: HeatmapProps) {
               <span className="mb-1 text-[10px] leading-none text-muted-foreground">
                 {month.label}
               </span>
-              <div className="flex gap-1">
+              <div className={cn("flex", cellGap)}>
                 {month.weeks.map((week, wi) => (
-                  <div key={wi} className="flex flex-col gap-1">
+                  <div key={wi} className={cn("flex flex-col", cellGap)}>
                     {week.map((date, di) => {
                       if (date === null) {
                         return (
-                          <div key={`blank-${wi}-${di}`} className="h-3.5 w-3.5 rounded-sm" />
+                          <div key={`blank-${wi}-${di}`} className={cn(cellSize, "rounded-sm")} />
                         );
                       }
                       const checked = checkedDates.has(date);
@@ -109,11 +116,11 @@ export function Heatmap({ title, checkedDates, mode }: HeatmapProps) {
                         <div
                           key={date}
                           title={`${date}${checked ? "：已打卡" : ""}`}
-                          className={
-                            checked
-                              ? "h-3.5 w-3.5 rounded-sm bg-success"
-                              : "h-3.5 w-3.5 rounded-sm bg-muted"
-                          }
+                          className={cn(
+                            cellSize,
+                            "rounded-sm",
+                            checked ? "bg-success" : "bg-muted"
+                          )}
                         />
                       );
                     })}

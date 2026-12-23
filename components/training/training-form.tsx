@@ -11,7 +11,7 @@ import { CARDIO_UNITS, TRAINING_GROUPS } from "@/lib/constants/training-groups";
 import { useTrainingActionStore } from "@/lib/store/use-training-action-store";
 import { useTrainingColumnStore } from "@/lib/store/use-training-column-store";
 import type { TrainingAction, TrainingRecord } from "@/lib/types";
-import { todayKey } from "@/lib/utils/date";
+import { todayKey, yesterdayKey } from "@/lib/utils/date";
 
 const MANAGED_GROUPS = TRAINING_GROUPS.filter((g) => g.key !== "rest");
 const REST_GROUP = TRAINING_GROUPS.find((g) => g.key === "rest");
@@ -77,6 +77,16 @@ export function TrainingForm({ initial, onSubmit, onCancel }: TrainingFormProps)
       <div>
         <p className="mb-1 text-sm font-medium">日期</p>
         <DateField value={date} onChange={setDate} />
+        {!initial && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => setDate(yesterdayKey())}
+          >
+            昨天
+          </Button>
+        )}
       </div>
 
       <div>

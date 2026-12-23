@@ -64,21 +64,13 @@ function buildMonthBlocks(mode: HeatmapMode): MonthBlock[] {
   });
 }
 
-// A 次数 → 浅/中/深绿色；B 次数 → 浅/中/深红色；A、B 同时存在 → 黄色
+// B → 红色；A > 1 → 黄色；A = 1 → 绿色
 function cellClass(record: HabitRecord | undefined): string {
   const a = record?.a ?? 0;
   const b = record?.b ?? 0;
-  if (a > 0 && b > 0) return "bg-yellow-400";
-  if (a > 0) {
-    if (a === 1) return "bg-green-300";
-    if (a === 2) return "bg-green-500";
-    return "bg-green-700";
-  }
-  if (b > 0) {
-    if (b === 1) return "bg-red-300";
-    if (b === 2) return "bg-red-500";
-    return "bg-red-700";
-  }
+  if (b > 0) return "bg-red-500";
+  if (a > 1) return "bg-yellow-400";
+  if (a === 1) return "bg-green-500";
   return "bg-muted";
 }
 
@@ -114,19 +106,13 @@ export function HabitHeatmap({ records, mode }: HabitHeatmapProps) {
         <h3 className="text-sm font-semibold">记录热点图</h3>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
           <span className="flex items-center gap-1">
-            <span>A</span>
-            <span className="h-2.5 w-2.5 rounded-sm bg-green-300" title="1 次" />
-            <span className="h-2.5 w-2.5 rounded-sm bg-green-500" title="2 次" />
-            <span className="h-2.5 w-2.5 rounded-sm bg-green-700" title="3 次及以上" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-green-500" /> A=1
           </span>
           <span className="flex items-center gap-1">
-            <span>B</span>
-            <span className="h-2.5 w-2.5 rounded-sm bg-red-300" title="1 次" />
-            <span className="h-2.5 w-2.5 rounded-sm bg-red-500" title="2 次" />
-            <span className="h-2.5 w-2.5 rounded-sm bg-red-700" title="3 次及以上" />
+            <span className="h-2.5 w-2.5 rounded-sm bg-yellow-400" /> A&gt;1
           </span>
           <span className="flex items-center gap-1">
-            <span className="h-2.5 w-2.5 rounded-sm bg-yellow-400" /> A+B
+            <span className="h-2.5 w-2.5 rounded-sm bg-red-500" /> B
           </span>
         </div>
       </div>

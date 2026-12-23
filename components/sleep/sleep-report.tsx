@@ -112,7 +112,7 @@ export function SleepReport({ records }: SleepReportProps) {
         <div>
           <p className="mb-0.5 text-xs text-muted-foreground">入睡时间趋势</p>
           <p className="mb-2 text-[10px] leading-tight text-muted-foreground">
-            中轴 00:00 · 上半部分 00-12 点 · 下半部分 12-24 点
+            24 小时制（00:00 - 24:00）
           </p>
           {bedtimeTrend.length === 0 ? (
             <EmptyChart />
@@ -123,11 +123,11 @@ export function SleepReport({ records }: SleepReportProps) {
                   <CartesianGrid strokeDasharray="3 3" stroke="#E4E4E7" />
                   <XAxis dataKey="date" tick={{ fontSize: 11 }} stroke="#71717A" />
                   <YAxis
-                    domain={[-12 * 60, 12 * 60]}
+                    domain={[0, 24 * 60]}
                     ticks={BEDTIME_CHART_TICKS}
                     tick={{ fontSize: 11 }}
                     stroke="#71717A"
-                    tickFormatter={(v) => minutesToTime(Number(v))}
+                    tickFormatter={(v) => (Number(v) >= 24 * 60 ? "24:00" : minutesToTime(Number(v)))}
                   />
                   <Tooltip formatter={(value) => minutesToTime(Number(value))} />
                   <Line

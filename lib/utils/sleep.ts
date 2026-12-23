@@ -18,14 +18,12 @@ export function minutesToTime(min: number): string {
   return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
-// 入睡时间趋势坐标：以 00:00 为坐标中心，上半部分为 00:00-12:00（上午），
-// 下半部分为 12:00-24:00（下午/晚上），避免 23:00 与 00:00 在图上被拉成最大跨度。
+// 入睡时间趋势坐标：0-24 小时制（分钟数 0-1440）
 export function bedtimeChartValue(t: string): number {
-  const m = timeToMinutes(t);
-  return m <= 12 * 60 ? m : m - 24 * 60;
+  return timeToMinutes(t);
 }
 
-export const BEDTIME_CHART_TICKS = [-12 * 60, -6 * 60, 0, 6 * 60, 12 * 60];
+export const BEDTIME_CHART_TICKS = [0, 6 * 60, 12 * 60, 18 * 60, 24 * 60];
 
 // 归一化到“当天晚上”：早于 12:00 视为跨天凌晨，+24h（用于比较入睡先后）
 function normalizeMinutes(t: string): number {
@@ -94,27 +92,51 @@ export function isLateNight(sleepTime: string): boolean {
   return normalizeMinutes(sleepTime) > normalizeMinutes(BEDTIME_BASELINE);
 }
 
-// 睡眠时长得分（0-60）
+// 线性插值：x 在 [x0, x1] 内从 y0 线性变化到 y1，超出区间按端点值截断
+function lerp(x: number, x0: number, x1: number, y0: number, y1: number): number {
+  if (x1 === x0) return y0;
+  const t = Math.min(1, Math.max(0, (x - x0) / (x1 - x0)));
+  return y0 + (y1 - y0) * t;
+}
+
+// 1. 睡眠时长得分（0-100）
 function scoreDuration(minutes: number): number {
-  if (minutes >= 420 && minutes <= 540) return 60; // 7~9 小时
-  if ((minutes >= 360 && minutes < 420) || (minutes > 540 && minutes <= 600)) return 40; // 6~7 或 9~10
-  if ((minutes >= 300 && minutes < 360) || (minutes > 600 && minutes <= 660)) return 20; // 5~6 或 10~11
-  return 0; // <5 小时 或 >11 小时
+  if (minutes >= 420 && minutes <= 540) return 100; // 7~9 小时
+  if (minutes >= 360 && minutes < 420) return lerp(minutes, 360, 420, 70, 100); // 6~7 小时
+  if (minutes > 540 && minutes <= 600) return lerp(minutes, 540, 600, 100, 70); // 9~10 小时
+  if (minutes >= 300 && minutes < 360) return lerp(minutes, 300, 360, 40, 70); // 5~6 小时
+  if (minutes > 600 && minutes <= 660) return lerp(minutes, 600, 660, 70, 40); // 10~11 小时
+  if (minutes < 300) return lerp(minutes, 240, 300, 0, 40); // <5 小时，越短越低
+  return lerp(minutes, 660, 720, 40, 0); // >11 小时，越长越低
 }
 
-// 熬夜得分（0-40），基于系统内置基准线 23:00
-function scoreLateNight(sleepTime: string): number {
+// 2. 入睡时间合理性得分（0-100）
+function scoreBedtime(sleepTime: string): number {
   if (!sleepTime) return 0;
-  const st = normalizeMinutes(sleepTime);
-  const base = normalizeMinutes(BEDTIME_BASELINE);
-  if (st <= base) return 40; // 23:00 之前
-  if (st <= base + 60) return 30; // 23:00 ~ 00:00
-  if (st <= base + 120) return 20; // 00:00 ~ 01:00
-  if (st <= base + 180) return 10; // 01:00 ~ 02:00
-  return 0; // 02:00 之后
+  const m = normalizeMinutes(sleepTime);
+  const T21 = 21 * 60; // 21:00
+  const T22 = 22 * 60; // 22:00
+  const T2330 = 23 * 60 + 30; // 23:30
+  const T0030 = 24 * 60 + 30; // 00:30
+  const T02 = 26 * 60; // 02:00
+  if (m < T21) return 85; // 21:00 前入睡，轻微扣分
+  if (m < T22) return lerp(m, T21, T22, 85, 100); // 21:00~22:00
+  if (m <= T2330) return 100; // 22:00~23:30
+  if (m <= T0030) return lerp(m, T2330, T0030, 100, 60); // 23:30~00:30
+  if (m <= T02) return lerp(m, T0030, T02, 60, 20); // 00:30~02:00
+  return lerp(m, T02, T02 + 120, 20, 0); // 02:00 以后，越晚越低
 }
 
-// 睡眠质量系统评分（0-100）= 时长得分(60) + 熬夜得分(40)
+// 3. 午睡适度性得分（0-100）
+function scoreNap(napMinutes: number): number {
+  const m = Math.max(0, napMinutes || 0);
+  if (m <= 30) return 100; // 0~30 分钟
+  if (m <= 60) return lerp(m, 30, 60, 100, 60); // 30~60 分钟
+  if (m <= 90) return lerp(m, 60, 90, 60, 20); // 60~90 分钟
+  return lerp(m, 90, 120, 20, 0); // 90 分钟以上，越长越低
+}
+
+// 睡眠质量系统评分（0-100）= 时长×0.6 + 入睡时间×0.25 + 午睡×0.15
 // 时长按「入睡日期 → 日期次日」计算，例如 11-11 23:00 入睡、11-12 07:00 起床 = 8 小时
 export function scoreSleepQuality(
   date: string,
@@ -122,10 +144,10 @@ export function scoreSleepQuality(
   wakeTime: string,
   napMinutes: number
 ): number {
-  return (
-    scoreDuration(calcTotalDuration(date, sleepTime, wakeTime, napMinutes)) +
-    scoreLateNight(sleepTime)
-  );
+  const durationScore = scoreDuration(calcTotalDuration(date, sleepTime, wakeTime, napMinutes));
+  const bedtimeScore = scoreBedtime(sleepTime);
+  const napScore = scoreNap(napMinutes);
+  return Math.round(durationScore * 0.6 + bedtimeScore * 0.25 + napScore * 0.15);
 }
 
 export interface SleepStats {
@@ -159,19 +181,19 @@ export function computeSleepStats(records: SleepRecord[]): SleepStats {
   return { avgBedtime, avgDurationMinutes, lateNightDays, regularity };
 }
 
-// 睡眠质量评级（0-100 → S/A/B/C）及对应颜色
-export type SleepGrade = "S" | "A" | "B" | "C";
+// 睡眠质量评级（0-100 → 优秀/良好/一般/需关注）及对应颜色
+export type SleepGrade = "优秀" | "良好" | "一般" | "需关注";
 
 export const SLEEP_GRADE_COLOR: Record<SleepGrade, string> = {
-  S: "#22C55E",
-  A: "#3B82F6",
-  B: "#F59E0B",
-  C: "#EF4444",
+  优秀: "#22C55E",
+  良好: "#3B82F6",
+  一般: "#F59E0B",
+  需关注: "#EF4444",
 };
 
 export function sleepGrade(quality: number): SleepGrade {
-  if (quality >= 85) return "S";
-  if (quality >= 70) return "A";
-  if (quality >= 50) return "B";
-  return "C";
+  if (quality >= 85) return "优秀";
+  if (quality >= 70) return "良好";
+  if (quality >= 55) return "一般";
+  return "需关注";
 }

@@ -180,7 +180,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-2">
         <Heatmap
           title="护肤打卡"
           checkedDates={skinCheckedDates}
